@@ -1,0 +1,40 @@
+import streamlit as st
+import pytesseract
+from PIL import Image
+import re
+import pandas as pd
+
+st.set_page_config(page_title="Расписание из фото", layout="centered")
+st.title("📸 Загрузи фото расписания")
+
+uploaded_file = st.file_uploader("Выбери изображение", type=["png", "jpg", "jpeg"])
+
+if uploaded_file is not None:
+    image = Image.open(uploaded_file)
+    st.image(image, caption="Твоё расписание", use_column_width=True)
+
+    with st.spinner("Распознаю текст..."):
+        text = pytesseract.image_to_string(image, lang="rus+eng")
+    st.subheader("Распознанный текст")
+    st.text(text)
+
+    # Очень простой пример: ищем строки, где есть время и день
+    lines = [line.strip() for line in text.split("\n") if line.strip()]
+    rows = []
+    days = ["пн", "вт", "ср", "чт", "пт", "сб", "вс",
+            "понедельник", "вторник", "среда", "четверг",
+            "пятница", "суббота", "воскресенье"]
+    time_pattern = re.compile(r"\b\d{1,2}[:.]\d{2}\b")
+
+    for line in lines:
+        has_day = any(d in line.lower() for d in days)
+        has_time = time_pattern.search(line) is not None
+        if has_day or has_time:
+            rows.append(line)
+
+    if rows:
+        st.subheader("Возможные строки расписания")
+        for r in rows:
+            st.write("-", r)
+    else:
+        st.warning("Не удалось автоматически выделить строки. Посмотри распознанный текст выше.")
